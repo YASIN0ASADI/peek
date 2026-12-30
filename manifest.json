@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Peek",
+  "version": "0.1.0",
+  "description": "A quick security glance at the page you are on: headers, cookies and third-party requests, plus an offline decoder.",
+  "permissions": ["webRequest", "cookies", "storage", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "action": {
+    "default_title": "Peek",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "browser_specific_settings": {
+    "gecko": { "id": "peek@invin.ir", "strict_min_version": "121.0" }
+  }
+}

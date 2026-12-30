@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Peek</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <b>PEEK</b>
+    <nav>
+      <button data-t="page" class="on">Page</button>
+      <button data-t="decode">Decode</button>
+    </nav>
+  </header>
+  <main id="page"></main>
+  <main id="decode" hidden>
+    <textarea id="in" rows="4" spellcheck="false" placeholder="Paste anything: base64, JWT, %20, hex, a timestamp..."></textarea>
+    <div class="row">
+      <button id="e64">to base64</button><button id="eurl">to URL</button><button id="ehex">to hex</button><button id="clr">Clear</button>
+    </div>
+    <div id="out"></div>
+  </main>
+  <footer>Everything runs locally. No data leaves your browser.</footer>
+  <script src="popup.js"></script>
+</body>
+</html>
