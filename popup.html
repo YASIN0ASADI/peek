@@ -16,9 +16,14 @@
   </header>
   <main id="page"></main>
   <main id="decode" hidden>
-    <textarea id="in" rows="4" spellcheck="false" placeholder="Paste anything: base64, JWT, %20, hex, a timestamp..."></textarea>
+    <div class="row first">
+      <button id="grab" title="Use the text selected on the page">Grab selection</button>
+      <button id="scan" title="Look for JWTs in cookies and storage of this page">Scan page for tokens</button>
+    </div>
+    <div id="found"></div>
+    <textarea id="in" rows="4" spellcheck="false" placeholder="Paste anything: base64, JWT, a URL, 192.168.10.77/27, a hash, %20, hex, a timestamp..."></textarea>
     <div class="row">
-      <button id="e64">to base64</button><button id="eurl">to URL</button><button id="ehex">to hex</button><button id="clr">Clear</button>
+      <button id="e64">to base64</button><button id="eurl">to URL</button><button id="ehex">to hex</button><button id="h256">SHA-256</button><button id="h1">SHA-1</button><button id="clr">Clear</button>
     </div>
     <div id="out"></div>
   </main>

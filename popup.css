@@ -31,3 +31,9 @@ textarea:focus{outline:none;border-color:var(--fg)}
 .res .l{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
 .res pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px ui-monospace,Consolas,monospace}
 footer{padding:8px 14px;border-top:1px solid var(--line);color:var(--mut);font-size:11px}
+
+.row.first{margin-top:0}
+.tok{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--fg);padding:5px 8px;margin:4px 0;font:11px ui-monospace,Consolas,monospace;cursor:pointer;word-break:break-all}
+.tok:hover{border-color:var(--fg)}
+#found{margin-bottom:8px}
+#found p{margin:4px 0}
