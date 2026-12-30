@@ -38,6 +38,10 @@ Permissions and why:
 
 Version 0.1.0. The popup logic and the decoder were tested with a simulated browser API, and the background logic with unit tests. Testing in real Chrome and Firefox is still pending, so expect rough edges. Issues and pull requests are welcome.
 
+## Credits
+
+Designed and built by [invincible](https://github.com/YASIN0ASADI) together with Claude, an AI assistant made by Anthropic.
+
 ## Licence
 
 MIT
