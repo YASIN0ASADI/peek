@@ -65,11 +65,73 @@ function checkHeaders(h, https) {
 /* ---------- cookies ---------- */
 function cookieNotes(c, https) {
   const notes = [];
-  const sess = /sess|token|auth|jwt|sid|login/i.test(c.name);
+  const sess = /sess|token|auth|jwt|sid|login/i.test(c.name) && !/csrf|xsrf/i.test(c.name); // CSRF tokens are meant to be readable by JS
   if (!c.httpOnly && sess) notes.push(["w", "readable by JavaScript: an XSS bug could steal it"]);
   if (https && !c.secure) notes.push(["w", "also sent over plain HTTP"]);
   if (c.sameSite === "no_restriction") notes.push(["w", "SameSite=None: sent on cross-site requests"]);
   return notes;
+}
+
+/* ---------- cookie explainer (offline knowledge base, not AI) ---------- */
+const KB = [
+  [/^_ga$/, "analytics", "Google Analytics: a random visitor ID so the site can recognise returning visitors."],
+  [/^_ga_[A-Z0-9]+$/i, "analytics", "Google Analytics 4: keeps the state of the current visit."],
+  [/^_gid$|^_gat/, "analytics", "Google Analytics: short-lived visitor ID or request throttling."],
+  [/^_gcl_(au|aw|dc)$/, "ads", "Google Ads: remembers which ad click brought you here, to measure conversions."],
+  [/^(NID|AEC|SOCS|CONSENT|1P_JAR|__Secure-ENID|IDE|test_cookie|__gads|__gpi)$/, "ads", "Google: preferences, consent choices and ad personalisation."],
+  [/^(SID|HSID|SSID|APISID|SAPISID|LSID)$|^__Secure-[13]P(SID|APISID)$/, "auth", "Google account sign-in cookie. Whoever holds it can act as you, so it is high value."],
+  [/^_fbp$|^_fbc$|^fr$/, "ads", "Meta (Facebook) pixel: browser ID and ad-click ID used for ad measurement and targeting."],
+  [/^__cf_bm$|^_cfuvid$/, "security", "Cloudflare bot management: tells humans from bots. Short-lived."],
+  [/^cf_clearance$/, "security", "Cloudflare: proof that you already passed a browser challenge."],
+  [/^PHPSESSID$|^JSESSIONID$|^ASP\.NET_SessionId$|^connect\.sid$|^laravel_session$|^_session_id$/, "session", "Server-side session ID of the web framework. The real session data lives on the server."],
+  [/^sessionid$/, "session", "Django session ID. The session data lives on the server."],
+  [/^csrftoken$|^XSRF-TOKEN$|^_csrf$|^csrf_token$|^__RequestVerificationToken/i, "csrf", "Anti-CSRF token: the site checks it on state-changing requests so other sites cannot act as you."],
+  [/^AWSALB(CORS)?$|^ARRAffinity|^SERVERID$|^BIGipServer|^incap_ses_|^visid_incap_|^TS[0-9a-f]{8,}$/, "load-balancer", "Load balancer or WAF: keeps you on the same server or tracks protection state."],
+  [/^OptanonConsent$|^OptanonAlertBoxClosed$|^CookieConsent$|^cookieconsent_status$|^euconsent-v2$/, "consent", "Stores your cookie-banner choices."],
+  [/^_hj/, "analytics", "Hotjar: session recording and heatmap identifiers."],
+  [/^_clck$|^_clsk$/, "analytics", "Microsoft Clarity: session recording identifiers."],
+  [/^_uet|^MUID$|^ANONCHK$/, "ads", "Microsoft Advertising / Bing: visitor ID and conversion tracking."],
+  [/^_pk_/, "analytics", "Matomo analytics: visitor and session identifiers."],
+  [/^ajs_/, "analytics", "Segment: anonymous or user ID used to forward events to other tools."],
+  [/^guest_id$|^personalization_id$/, "ads", "X (Twitter): visitor ID and personalisation."],
+  [/^auth_token$/, "auth", "X (Twitter) login token. Treat it like a password."],
+  [/^ct0$/, "csrf", "X (Twitter) CSRF token."],
+];
+const HEUR = [
+  [/csrf|xsrf/i, "csrf", "Looks like an anti-CSRF token."],
+  [/sess|(^|[_-])sid$|^sid/i, "session", "Looks like a session identifier."],
+  [/token|auth|jwt|bearer|login|remember/i, "auth", "Looks like an authentication or \"remember me\" credential."],
+  [/consent|gdpr/i, "consent", "Looks like a cookie-banner choice."],
+  [/lang|locale|theme|currency|region|country|timezone|^tz$/i, "preference", "Looks like a display or locale preference."],
+  [/^_?(ab|exp|experiment|variant|optimizely|split)/i, "experiment", "Looks like an A/B test assignment."],
+];
+function shape(v) {
+  if (!v) return "empty";
+  if (/^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(v)) return "JWT";
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) return "UUID";
+  if (/^[0-9a-f]{16,}$/i.test(v)) return "hex string";
+  if (/^[A-Za-z0-9+/_=-]{20,}$/.test(v)) return "base64-like string";
+  if (/^\d+$/.test(v)) return "number";
+  return "text";
+}
+function explainCookie(c, https) {
+  let cat = "unknown", what = "No built-in knowledge for this name. Use \"Copy AI prompt\" to get a deeper explanation.";
+  const hit = KB.find(([re]) => re.test(c.name)) || HEUR.find(([re]) => re.test(c.name));
+  if (hit) { cat = hit[1]; what = hit[2]; }
+  const lines = [];
+  const long = !c.session && c.expirationDate && c.expirationDate * 1000 - Date.now() > 365 * 86400000;
+  lines.push(["Purpose", what]);
+  lines.push(["Lifetime", c.session ? "session (deleted when the browser closes)" : (c.expirationDate ? "expires in " + span(c.expirationDate * 1000 - Date.now()) : "persistent") + (long && (cat === "ads" || cat === "analytics") ? ", long-lived tracking-style cookie" : "")]);
+  lines.push(["Scope", (c.hostOnly ? "this host only" : "domain " + c.domain + " (all subdomains)") + ", path " + c.path]);
+  if (c.name.startsWith("__Host-")) {
+    const ok = c.secure && c.path === "/" && c.hostOnly;
+    lines.push(["Prefix", ok ? "__Host- rules are met (Secure, path /, no Domain): the strongest cookie scoping." : "__Host- prefix but the rules are NOT met (needs Secure, path / and no Domain)."]);
+  } else if (c.name.startsWith("__Secure-")) {
+    lines.push(["Prefix", c.secure ? "__Secure- rule is met (Secure)." : "__Secure- prefix but the cookie is not Secure."]);
+  }
+  const n = (c.value || "").length;
+  lines.push(["Value", shape(c.value) + ", " + n + (n === 1 ? " character" : " characters") + " (not shown)"]);
+  return { cat, lines };
 }
 
 /* ---------- page tab ---------- */
@@ -90,11 +152,12 @@ async function loadPage() {
   }
   const https = rec.scheme === "https:";
   const nodes = [];
+  let g = null;
   const lines = ["Peek report for " + rec.url];
 
   const top = el("div", "top");
   if (rec.headers) {
-    const g = checkHeaders(rec.headers, https);
+    g = checkHeaders(rec.headers, https);
     top.append(el("div", "grade", g.grade));
     const info = el("div");
     info.append(el("div", "host", rec.host), el("div", "mut", (https ? "HTTPS" : "HTTP, not encrypted") + " · status " + (rec.status ?? "?")));
@@ -122,18 +185,33 @@ async function loadPage() {
   nodes.push(el("h2", null, "Cookies (" + cookies.length + ")"));
   lines.push("", "Cookies: " + cookies.length);
   if (!cookies.length) nodes.push(el("p", "mut", "None for this site."));
+  const cookieAi = [];
   cookies.forEach((c) => {
     const box = el("div", "ck");
-    box.append(el("code", null, c.name));
+    const head = el("div");
+    head.append(el("code", null, c.name));
+    const ex = explainCookie(c, https);
+    head.append(el("span", "tag", ex.cat));
+    const more = el("button", "cp sm", "Explain");
+    head.append(more);
+    box.append(head);
     const tags = el("div");
-    [c.secure ? "Secure" : "no Secure", c.httpOnly ? "HttpOnly" : "no HttpOnly",
-      "SameSite=" + (c.sameSite === "no_restriction" ? "None" : c.sameSite || "?"),
+    const sameSite = c.sameSite === "no_restriction" ? "None" : c.sameSite || "?";
+    [c.secure ? "Secure" : "no Secure", c.httpOnly ? "HttpOnly" : "no HttpOnly", "SameSite=" + sameSite,
       c.session ? "session" : "persistent"].forEach((t) => tags.append(el("span", "tag", t)));
     box.append(tags);
     const notes = cookieNotes(c, https);
     notes.forEach(([k, t]) => box.append(el("div", "tag w", t)));
+    const detail = el("div", "ex");
+    detail.hidden = true;
+    ex.lines.forEach(([k, v]) => { const d = el("div"); d.append(el("b", null, k + ": "), document.createTextNode(v)); detail.append(d); });
+    box.append(detail);
+    more.onclick = () => { detail.hidden = !detail.hidden; more.textContent = detail.hidden ? "Explain" : "Hide"; };
     nodes.push(box);
     lines.push("- " + c.name + (notes.length ? "  (" + notes.map((n) => n[1]).join("; ") + ")" : ""));
+    cookieAi.push("- " + c.name + " [" + ex.cat + "]: " + [c.secure ? "Secure" : "no Secure", c.httpOnly ? "HttpOnly" : "no HttpOnly", "SameSite=" + sameSite,
+      c.session ? "session" : (c.expirationDate ? "expires in " + span(c.expirationDate * 1000 - Date.now()) : "persistent"),
+      c.hostOnly ? "host-only" : "domain " + c.domain, "path " + c.path, "value: " + shape(c.value) + ", " + (c.value || "").length + ((c.value || "").length === 1 ? " char" : " chars") + " (redacted)"].join(", "));
   });
 
   const hosts = Object.entries(rec.hosts).sort((a, b) => b[1] - a[1]);
@@ -156,7 +234,31 @@ async function loadPage() {
   cp.onclick = async () => {
     try { await navigator.clipboard.writeText(lines.join("\n")); cp.textContent = "Copied"; setTimeout(() => (cp.textContent = "Copy report"), 1200); } catch (e) { /* ignore */ }
   };
-  nodes.push(el("div", "row"), cp);
+  const ai = el("button", "cp", "Copy AI prompt");
+  ai.title = "Copies a redacted summary (no cookie values) you can paste into any AI chat";
+  ai.onclick = async () => {
+    const hostsLine = hosts.length ? hosts.map(([h, n]) => h + " (" + n + ")").join(", ") : "none seen";
+    const hdr = rec.headers && g ? g.out.map((c) => "- " + c.title + ": " + (c.level === "ok" ? "OK" : c.level === "warn" ? "WARN" : "FAIL") + ", " + c.msg).join("\n") : "- not captured";
+    const prompt = [
+      "I'm learning web security. Below is a quick scan of one web page. All cookie values are removed. Please explain in simple words:",
+      "1. what each cookie is most likely for and who sets it;",
+      "2. which flags or settings look risky, and why;",
+      "3. what the header results mean and what I should check next.",
+      "Only suggest checks that are safe on a site I own or am authorised to test.",
+      "",
+      "Site: " + rec.host + " (" + (https ? "HTTPS" : "HTTP") + ", status " + (rec.status ?? "?") + ")",
+      "Header grade: " + (g ? g.grade : "n/a"),
+      "Headers:", hdr,
+      "",
+      "Cookies (" + cookies.length + "):", cookieAi.join("\n") || "- none",
+      "",
+      "Third-party hosts: " + hostsLine,
+    ].join("\n");
+    try { await navigator.clipboard.writeText(prompt); ai.textContent = "Copied, paste it into an AI chat"; setTimeout(() => (ai.textContent = "Copy AI prompt"), 2200); } catch (e) { /* ignore */ }
+  };
+  const bar = el("div", "row");
+  bar.append(cp, ai);
+  nodes.push(bar);
   root.replaceChildren(...nodes);
 }
 

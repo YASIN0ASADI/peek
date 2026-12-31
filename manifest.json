@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Peek",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A quick security glance at the page you are on: headers, cookies and third-party requests, plus an offline decoder.",
   "permissions": [
     "webRequest",

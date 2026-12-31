@@ -37,3 +37,7 @@ footer{padding:8px 14px;border-top:1px solid var(--line);color:var(--mut);font-s
 .tok:hover{border-color:var(--fg)}
 #found{margin-bottom:8px}
 #found p{margin:4px 0}
+.cp.sm{padding:0 7px;margin-inline-start:6px;font-size:11px}
+.ex{margin-top:6px;padding:6px 8px;border-inline-start:2px solid var(--fg);color:var(--mut);font-size:12px}
+.ex[hidden]{display:none}
+.ex b{color:var(--fg);font-weight:600}
