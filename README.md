@@ -78,6 +78,8 @@ Permissions and why:
 | `storage` | keep per-tab data while the background worker sleeps |
 | `activeTab` + `scripting` | read the selected text and the page's storage when you click the Decode buttons |
 
+The privacy policy is in [PRIVACY.md](PRIVACY.md).
+
 ## Limits
 
 - It is a quick look, not an audit. A good grade does not mean a site is secure.
@@ -88,7 +90,7 @@ Permissions and why:
 
 ## Status
 
-Version 0.3.0. Tested by hand in Firefox. The popup logic was also tested with a simulated browser API and the background logic with unit tests. Testing in Chrome is still pending, so expect rough edges. Issues and pull requests are welcome.
+Version 0.3.1. Tested by hand in Firefox. The popup logic was also tested with a simulated browser API and the background logic with unit tests. Testing in Chrome is still pending, so expect rough edges. Issues and pull requests are welcome.
 
 ## Credits
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Peek",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A quick security glance at the page you are on: headers, cookies and third-party requests, plus an offline decoder.",
   "permissions": [
     "webRequest",
@@ -36,7 +36,12 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "peek@invin.ir",
-      "strict_min_version": "121.0"
+      "strict_min_version": "121.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   }
 }
